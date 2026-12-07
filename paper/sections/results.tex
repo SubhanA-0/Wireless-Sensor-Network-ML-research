@@ -1,0 +1,156 @@
+\section{Results and Evaluation}\label{sec:results}
+
+\subsection{E0: How reliable is a single split?}
+Fig.~\ref{fig:splitvar} shows the test $R^2$ of the same default RF over \svN{} random 80/20
+splits. The median is \svMed{}, but 95\% of the splits fall between \svLo{} and \svHi{}
+(extremes \svMin{} and \svMax{}), and test RMSE ranges from \svRmseLo{} to \svRmseHi{}\,m.
+The base paper's three optimiser results ($R^2=0.681$, $0.712$, $0.753$) are only $0.07$ apart,
+far less than this split-to-split spread. A single split therefore cannot rank them. In none of
+the \svN{} splits did an RF reach $R^2\ge0.95$, the level reported
+in~\cite{wang2025,zhang2025,liu2025}.
+
+Table~\ref{tab:leak} shows that adding the standard deviation of ALE as an input changes RF
+and GBR very little ($R^2$ \leakRtwoRfDefault{}$\to$\leakRtwoLeakRfDefault{} and
+\leakRtwoGBR{}$\to$\leakRtwoLeakGBR{}). SVR gains more (\leakRtwoSVR{}$\to$\leakRtwoLeakSVR{}).
+The leaky column is a clear protocol error, but it does \emph{not} by itself explain the very
+high $R^2$ values in the literature. Our data cannot tell what does.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/split_variance.png}
+\caption{Test $R^2$ of a default RF on 200 random 80/20 splits of the same data. Dashed lines:
+values reported by the base paper for its three tuned RFs~\cite{nti2024}. The shaded band holds 95\%
+of the splits.}
+\label{fig:splitvar}
+\end{figure}
+
+\input{tables/leakage}
+
+\subsection{E1: Nested CV comparison (RQ1)}
+\input{tables/nested}
+Table~\ref{tab:nested} and Fig.~\ref{fig:nestedbox} give the nested CV results.
+\textbf{Tuning the RF brings no measurable gain.} RF-GS reaches RMSE \rmseRfGS{}\,m and the
+untuned RF-Default \rmseRfDefault{}\,m. The difference is 0.0006\,m ($p=0.96$, corrected
+$t$-test), and RF-GS wins only 48\% of the folds. RS and BO are slightly worse than the
+default. The 400-point grid search costs \timeRfGS{}\,s per outer fold against
+\timeRfDefault{}\,s for the default RF, roughly 700 times more computation for no benefit.
+
+\textbf{Gradient boosting is the most accurate model.} GBR has the lowest mean RMSE
+(\rmseGBR{}\,m, pooled $R^2=\rtwoGBR{}$) and the best average rank (\rankGBR{}). It beats RF-GS
+in 84\% of the folds. The Friedman test rejects equal performance of all models
+($p=\friedmanP$). With a Nemenyi CD of \nemenyiCD{}, GBR is significantly better than RF-RS,
+RF-BO, ET, and the kernel/linear models. It is \emph{not} significantly better than RF-Default,
+RF-GS, or TR-RF. The corrected $t$-test against RF-GS gives $p=0.108$ before and $p=0.97$ after
+Holm adjustment. No pairwise difference survives the Holm correction. A difference of about
+0.02\,m is the smallest effect the 107 configurations can resolve, and it is not resolved here.
+
+\textbf{TR-RF matches the RF on random splits} (RMSE \rmseTRRf{} vs.\ \rmseRfDefault{}\,m, pooled
+$R^2$ \rtwoTRRf{} vs.\ \rtwoRfDefault{}, $p=0.85$). It clearly improves on its trend-only
+ablation LogRidge (\rmseLogRidge{}\,m). SVR, the model family of the dataset
+authors~\cite{singh2020ieee}, ranks last (RMSE \rmseSVR{}\,m), and kNN and GPR also trail the tree
+ensembles.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/nested_rmse_box.png}
+\caption{Distribution of test RMSE over the 25 outer folds of the repeated nested CV. Each dot is
+one fold; all models see identical folds.}
+\label{fig:nestedbox}
+\end{figure*}
+
+\subsection{E2: Unseen network configurations (RQ2)}
+\input{tables/unseen}
+Table~\ref{tab:unseen} and Fig.~\ref{fig:unseen} compare random CV with the blocked splits.
+\textbf{Every model degrades}. The mean RMSE over the four unseen-parameter settings is
+1.4--1.8 times the random-CV RMSE (e.g.\ RF-Default 0.206$\to$\unseenRfDefault{}\,m, GBR
+0.184$\to$\unseenGBR{}\,m). Random CV therefore gives an optimistic picture of the error a
+planner should expect for a new design. \textbf{The ranking also changes.} GBR, the best
+model under random CV, is the worst tree model on unseen node densities (\densityGBR{}\,m).
+
+\textbf{Node density} is the most important parameter and the clearest case.
+Tree ensembles reach between \densityET{}\,m (ET) and \densityGBR{}\,m (GBR) when a density
+level is held out. TR-RF reaches \densityTRRf{}\,m, a 41\% reduction against RF-Default, and its
+ablation LogRidge \densityLogRidge{}\,m. The scatter plots in Fig.~\ref{fig:density} show
+the mechanism. When the sparsest networks (100 nodes) are held out, the trees predict nearly
+constant values around the training mean, because they cannot go beyond the highest ALE they
+have seen. TR-RF follows the trend towards the larger errors (RMSE 0.351 vs.\ 0.580 for RF-BO).
+Across all edge blocks RF-Default is systematically biased, by $+0.16$\,m at high edges
+and $-0.22$\,m at low edges, while TR-RF's mean bias is $-0.02$ and $-0.01$\,m. For unseen
+\textbf{iteration} counts TR-RF is also the best model (0.245 vs.\ 0.286\,m for RF).
+
+\textbf{The trend can also hurt.} For unseen \textbf{anchor ratios} TR-RF fails badly
+(0.594\,m vs.\ 0.246\,m for RF). The low anchor block (ratios 10--15) holds 52 of the 107 rows,
+so the model is trained only on ratios 18--30 and must extrapolate across half the data. Anchor
+ratio has almost no linear association with ALE ($r=-0.07$). The fitted slope and the
+interaction terms involving it are therefore noise, and extrapolating them produces large
+errors. A forest falls back to a constant here, which is the safer guess for a weak feature.
+The same mechanism produces two physically impossible negative ALE predictions for the densest
+networks (Fig.~\ref{fig:density}, right). As a result, TR-RF has the lowest \emph{interior}
+(interpolation) error of all models except ET (\interiorTRRf{} vs.\ \interiorET{}\,m), but a
+higher \emph{edge} error than the forests (\edgeTRRf{} vs.\ \edgeRfDefault{}\,m).
+No model is best in every setting. ET has the lowest mean unseen-configuration RMSE
+(\unseenET{}\,m).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/unseen_rmse.png}
+\caption{RMSE under random 5-fold CV (left group) and when all configurations with a held-out
+level block of one parameter are predicted (other groups). Hatched: trend-only ablation.}
+\label{fig:unseen}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/unseen_node_density_scatter.png}
+\caption{Predicted vs.\ actual ALE for node-density levels never seen in training. Left: trained
+on densities 200 and 300, tested on 100. Right: trained on 100 and 200, tested on 300.}
+\label{fig:density}
+\end{figure*}
+
+\subsection{E3: Calibrated prediction intervals (RQ3)}
+\input{tables/conformal}
+Under random CV every CV+ variant reaches its target. Coverage lies between \covETcpRand{} and
+\covGPRcpRand{} for a nominal 0.90 (Table~\ref{tab:conformal}, Fig.~\ref{fig:conformal}).
+TR-RF CV+ gives the best interval score, with a mean width of \widTRRfcpRand{}\,m. That is
+roughly $\pm0.37$\,m around a typical ALE of 1\,m, an honest statement of how precisely four
+design parameters determine ALE. The GPR's own Bayesian interval is narrower
+(\widGPRnatRand{}\,m) but under-covers (\covGPRnatRand{}); its Gaussian-noise assumption is
+too optimistic for this data. Wrapping the same GPR in CV+ restores coverage
+(\covGPRcpRand{}).
+
+For unseen configurations coverage falls to \covLogRidgecpShift{}--\covGPRnatShift{} for all
+methods. This is expected, because conformal guarantees assume that test and training points
+are exchangeable~\cite{tibshirani2019}, and a held-out parameter level breaks that
+assumption. The GPR's native interval keeps the highest coverage (\covGPRnatShift{}) because
+its variance grows away from the data, but its intervals are the widest
+(\widGPRnatShift{}\,m) and it still misses one in five configurations.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/conformal_coverage.png}
+\caption{Coverage against mean width of nominal 90\% prediction intervals. Dashed line: target
+coverage. Circles: CV+; squares: GPR's native Bayesian interval.}
+\label{fig:conformal}
+\end{figure*}
+
+\subsection{E4: Which parameters matter? (RQ4)}
+\input{tables/importance}
+Our MDI reproduces the base paper's numbers almost exactly (Table~\ref{tab:importance}),
+including its ranking with \emph{iterations} first. Held-out permutation importance and SHAP
+reverse the top two. \emph{Node density} has the larger effect on unseen data: permuting it
+raises RMSE by 0.215\,m against 0.152\,m for iterations, and the mean $|$SHAP$|$ values agree.
+MDI favours iterations because it has 22 distinct values against three for density, which
+gives it many more candidate split points. This is the bias described by Strobl
+et~al.~\cite{strobl2007}. Fig.~\ref{fig:shapdep} shows that the effect of iterations is strongly
+non-linear. It is large below about 25 iterations and changes slowly above about 40, and the largest
+positive SHAP values occur in sparse networks (100 nodes). Node density $\times$ iterations is
+the strongest SHAP interaction (\topInteractionVal{}\,m). Anchor ratio and transmission range
+contribute little, consistent with the poor extrapolation of the trend along anchor ratio.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/shap_dependence.png}
+\caption{SHAP dependence of the RF on iterations (coloured by node density) and on node density
+(coloured by iterations). Positive values raise the predicted ALE.}
+\label{fig:shapdep}
+\end{figure*}

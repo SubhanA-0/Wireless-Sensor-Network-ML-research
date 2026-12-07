@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------
+# Phase 2 configuration (research contribution).
+# Phase 1 settings (search space, CV scoring, data paths) are read from config.yaml;
+# everything specific to Phase 2 lives here.
+# ---------------------------------------------------------------
+
+seed: 42
+
+# E1: repeated nested cross-validation (outer loop = performance estimate, inner loop = tuning)
+nested_cv:
+  outer_folds: 5
+  outer_repeats: 5          # 5 x 5 = 25 outer test folds per model
+  inner_folds: 5
+  rs_trials: 50             # Random Search budget (same as Phase 1)
+  bo_trials: 50             # Bayesian (Optuna TPE) budget (same as Phase 1)
+  alt_trials: 30            # random-search budget used to tune the additional models (SVR, GBR, kNN, ...)
+  include_grid_search: true # GS on the paper's 400-point grid is the slowest part; set false for a quick run
+
+# E2: leave-one-level-out (unseen configuration) evaluation
+loo_level:
+  features: [anchor_ratio, trans_range, node_density, iterations]
+
+# E3: conformal prediction intervals (CV+ / jackknife+-after-CV, Barber et al. 2021)
+conformal:
+  alpha: 0.10               # target miscoverage -> 90% intervals
+  inner_folds: 10           # K for CV+
+  outer_repeats: 5          # repeated 5-fold evaluation of coverage under random splits
+  outer_folds: 5
+
+# E4: explainability
+explain:
+  permutation_repeats: 50
+
+# Leakage ablation: how much does adding the std-of-ALE column inflate scores?
+leakage:
+  repeats: 5
+  folds: 5
+
+paths:
+  figures: results/phase2/figures
+  tables: results/phase2/tables

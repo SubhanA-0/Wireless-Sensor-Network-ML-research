@@ -1,0 +1,18 @@
+feature,block,levels,n_test,kind
+anchor_ratio,0,"[10.0, 14.0, 15.0]",52,low edge
+anchor_ratio,1,"[18.0, 20.0]",14,interior
+anchor_ratio,2,"[22.0, 26.0, 27.0, 28.0, 29.0]",12,interior
+anchor_ratio,3,[30.0],29,high edge
+trans_range,0,"[12.0, 15.0]",45,low edge
+trans_range,1,"[16.0, 17.0, 18.0]",17,interior
+trans_range,2,[20.0],33,interior
+trans_range,3,"[23.0, 25.0]",12,high edge
+node_density,0,[100.0],57,low edge
+node_density,1,[200.0],36,interior
+node_density,2,[300.0],14,high edge
+iterations,0,"[14.0, 15.0, 16.0, 18.0, 20.0]",21,low edge
+iterations,1,"[21.0, 22.0, 24.0, 25.0, 30.0]",18,interior
+iterations,2,"[34.0, 35.0, 36.0, 40.0]",16,interior
+iterations,3,"[42.0, 48.0, 50.0]",14,interior
+iterations,4,"[60.0, 70.0]",19,interior
+iterations,5,"[80.0, 90.0, 100.0]",19,high edge

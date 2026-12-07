@@ -1,0 +1,120 @@
+\section{Introduction}
+Wireless sensor networks (WSNs) are used in environmental monitoring, precision agriculture,
+structural health monitoring and target tracking. A reading is only useful if it is known
+\emph{where} it was taken. Fitting every node with GNSS is too costly in energy and money, so
+most deployments equip only a small fraction of nodes, the \emph{anchors}, with known positions.
+The other nodes estimate their position from anchor signals with range-based or range-free
+localisation algorithms~\cite{han2013}. The average distance between estimated and true positions
+over all unknown nodes is the \emph{average localisation error} (ALE). It is a central quality
+measure of a deployment.
+
+ALE depends on design choices made before deployment: how many nodes are anchors, the radio
+transmission range, how densely nodes are placed, and how many iterations the localisation
+algorithm runs. Measuring ALE for every candidate design needs costly simulation or field
+trials. Singh et al.~\cite{singh2020ieee} therefore proposed to \emph{learn} ALE from these
+design parameters. They released a dataset of 107 simulated configurations~\cite{singh2020uci},
+produced with a modified Cuckoo-search localiser~\cite{yang2009}. Nti, Rout and
+Yeboah~\cite{nti2024}, our base paper, trained a Random Forest (RF)~\cite{breiman2001} on this
+data and compared Grid Search (GS), Random Search (RS) and Bayesian Optimisation (BO) for tuning
+it. They reported test $R^2$ between 0.68 and 0.75 and concluded that RS gave the best model.
+
+In Phase~1 of this project we re-implemented that study~\cite{phase1}. Our results were close to
+the reported ones (test RMSE within 0.035\,m for every optimiser), but we found two warning
+signs. First, the ranking of the optimisers changed with the random seed of the 80/20 split, and
+a default, untuned RF was often as good as any tuned one. Second, the single test set contains
+only 22 configurations, so a difference of a few hundredths in $R^2$ is within noise. Since
+then, several studies on the same 107 rows have reported $R^2$ up to
+0.99~\cite{wang2025,zhang2025,liu2025}. These values are far above anything we observe
+under repeated evaluation (Section~\ref{sec:results}), and in one case the inputs also
+include a column derived from the target itself~\cite{liu2025}. These observations raise
+a question the existing work does not answer: \emph{how well can ALE actually be predicted from
+the design parameters, under what conditions, and with what uncertainty?}
+
+This paper extends the base paper along three lines.
+\begin{itemize}
+\item \textbf{Reliable evaluation.} We audit two evaluation pitfalls (single-split variance and
+target leakage) and re-evaluate the base paper's tuned RF against seven alternative models with
+repeated nested cross-validation and appropriate significance tests.
+\item \textbf{Generalisation to unseen configurations and a model for it.} A planner asks about
+configurations that were \emph{not} simulated. We introduce a blocked evaluation in which
+whole levels of a design parameter are held out. We also propose a \emph{trend--residual Random
+Forest} (TR-RF), which pairs a log-linear trend with a forest on the residuals so that it can
+extrapolate.
+\item \textbf{Uncertainty and explanation.} We attach distribution-free 90\% prediction intervals
+to ALE predictions with conformal CV+ and test their calibration inside and outside the training
+range. We also replace the paper's impurity-based feature ranking with held-out permutation
+importance and SHAP interaction analysis.
+\end{itemize}
+All results come from our public code; every table and figure is produced by one script.
+
+\section{Related Work}\label{sec:related}
+\textbf{ALE prediction.} Singh et al.~\cite{singh2020ieee} introduced the task and the dataset.
+They compared support vector regression (SVR) variants with differently scaled inputs and
+reported that SVR predicts ALE with good accuracy. Nti et al.~\cite{nti2024} moved to tree
+ensembles and focused on hyperparameter optimisation. They found that the tuning method changed
+test error only slightly, and their top model's best configuration had only 10 trees. Three
+2025 studies use the same 107 rows. Wang et al.~\cite{wang2025} rank features with XGBoost and
+compare SVR, decision tree, kNN and AdaBoost; they report $R^2=0.99$ and RMSE $=0.01$ for SVR.
+Zhang and Zhao~\cite{zhang2025} tune LightGBM and kNN with the Walrus optimiser and report test
+$R^2=0.98$. Liu and Sun~\cite{liu2025} combine a multi-layer perceptron with metaheuristic
+optimisers and a 70/15/15 split ($\approx$16 test rows), reporting $R^2=0.993$; their input list
+includes the standard deviation of ALE. The base paper and~\cite{liu2025} score a single
+random hold-out split. In the descriptions of~\cite{wang2025,zhang2025} available to us we
+found no repeated-split variance, nested CV, or significance test. All four studies treat the
+model as a point predictor, and none tests prediction for parameter values outside the training
+range, which is the use case that motivates the task.
+
+\textbf{Reliable model evaluation.} Using the same data to tune and to score a model gives
+optimistic estimates. Nested cross-validation removes this bias~\cite{varma2006,cawley2010}.
+Fold-wise scores from repeated CV are not independent, so a naive paired $t$-test is
+anti-conservative. Nadeau and Bengio's corrected resampled $t$-test~\cite{nadeau2003} accounts
+for this, and Dem\v{s}ar~\cite{demsar2006} recommends the Friedman test with post-hoc analysis
+for comparing many models. Leakage, i.e.\ features that would not be available when the model
+is used, is a major source of irreproducible ML results~\cite{kaufman2012,kapoor2023}.
+
+\textbf{Extrapolation and blocked validation.} Random CV overestimates performance when test
+conditions differ systematically from training conditions. Roberts et al.~\cite{roberts2017}
+recommend blocking along the structure of the data, and Meyer and Pebesma~\cite{meyer2021} show
+that RF predictions degrade outside the feature space of the training data. Hybrid models that
+pair a global parametric trend with a flexible residual learner have long been used for this
+reason, for example in regression-kriging~\cite{hengl2007} and hybrid ARIMA--neural
+forecasters~\cite{zhang2003}.
+
+\textbf{Uncertainty and interpretability.} Conformal prediction gives distribution-free
+predictive intervals for any regressor~\cite{vovk2005,lei2018}. The jackknife+/CV+ variants
+reuse all data efficiently, which matters for small data sets~\cite{barber2021}. The coverage
+guarantee assumes exchangeability and can fail under covariate shift~\cite{tibshirani2019}.
+Impurity-based RF importances are biased~\cite{strobl2007}. Permutation importance on held-out
+data and Shapley-value explanations~\cite{lundberg2017,lundberg2020} are the common alternatives.
+
+\textbf{Positioning.} To our knowledge this is the first study of ALE prediction that
+(i)~uses nested, repeated CV with significance testing, (ii)~quantifies leakage and split
+variance in this literature, (iii)~evaluates and targets generalisation to unseen network
+configurations, and (iv)~provides calibrated predictive intervals for ALE.
+
+\section{Research Gap and Problem Formulation}\label{sec:gap}
+Let $\mathcal D=\{(\mathbf x_i,y_i)\}_{i=1}^{107}$, where $\mathbf x_i\in\mathbb R^4_{>0}$ is a
+network configuration (anchor ratio, transmission range in m, node density, number of
+iterations) and $y_i$ is its simulated ALE in metres. The base paper estimates the
+generalisation error of $\hat f$ on one random 80/20 split and selects among tuning methods on
+that split. The gap has three parts.
+
+\begin{enumerate}
+\item[\textbf{G1}] \emph{Evaluation reliability.} With 22 test rows, the variance of single-split
+estimates is unknown, tuning effects are not separated from noise, and leakage is not
+controlled. \textbf{RQ1:} Is the tuned RF significantly better than an untuned RF or other
+model families when evaluated with repeated nested CV?
+\item[\textbf{G2}] \emph{Use-case mismatch.} A random split measures interpolation, but design
+questions often concern configurations outside the simulated grid. \textbf{RQ2:} How much does
+error grow for unseen levels of each parameter, and does a trend--residual model reduce that
+growth without losing accuracy under random CV?
+\item[\textbf{G3}] \emph{Missing uncertainty and weak explanations.} Point predictions with
+$\sim$20\% error give no safety margin, and the impurity-based ranking is biased.
+\textbf{RQ3:} Can conformal CV+ give calibrated 90\% intervals for ALE, and where does that
+calibration break? \textbf{RQ4:} Does the base paper's feature ranking hold on held-out data?
+\end{enumerate}
+
+\emph{Scope and assumptions.} We use only the four design parameters as inputs (no
+target-derived quantities). The data are simulated and come from one localisation algorithm.
+Our conclusions therefore concern the learning problem defined by this dataset, not physical
+deployments in general.

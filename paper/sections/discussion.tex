@@ -1,0 +1,85 @@
+\section{Discussion}\label{sec:discussion}
+\textbf{What the base paper's comparison can and cannot support.} The base paper concludes that
+Random Search produces the best RF. Our nested CV gives no support for this or any other
+ranking of GS, RS and BO. All three are statistically indistinguishable from each other and
+from an untuned forest, and the split-to-split spread in Fig.~\ref{fig:splitvar} is several
+times larger than the reported differences. This does not contradict the paper's numbers. Our
+Phase~1 reproduction matched them closely. It means a single 22-row test set cannot decide the
+question. The practical message is that tuning effort is better spent elsewhere. On this data
+an untuned RF is about as good as any tuned one and costs a fraction of a second to train.
+
+\textbf{Model family matters more than tuning method.} Moving from RF to gradient boosting
+lowered mean RMSE by about 0.02\,m and improved the average rank by more than two places,
+whereas tuning moved the RF by less than 0.004\,m. Even so, 107 configurations are not enough
+to confirm the GBR gain in a strict pairwise test. Claims of near-perfect ALE prediction on
+this dataset should therefore be treated with caution unless they come with a repeated,
+leakage-free protocol.
+
+\textbf{Interpolation and extrapolation need different models.} The most practically relevant
+finding is the gap between random and blocked CV. A planner who designs a network with an
+untested density, or who runs fewer iterations than were simulated, should expect errors
+1.4--1.8 times larger than random CV suggests. Tree ensembles fail here in a predictable way:
+they regress towards the training mean, under-predicting the error of sparse networks by about
+0.2\,m. TR-RF addresses exactly this. It keeps the forest's accuracy on random splits, reduces
+error for unseen densities by 41\% and for unseen iteration counts by 14\%, and removes the
+systematic edge bias. The anchor-ratio case shows its weakness: a global trend only helps along
+directions where a real, strong trend exists. Weak or non-monotone inputs should not enter
+the trend. Restricting the trend to the strongest, monotone inputs or enforcing monotonicity
+are natural fixes, but they would have to be chosen in advance or inside the inner loop. We
+did not tune them here, to avoid choosing the model on the evaluation data.
+
+\textbf{Uncertainty is not optional.} With 90\% intervals about $\pm0.37$\,m wide around a
+typical ALE of 1\,m, a point estimate alone overstates how precisely the four design parameters
+determine localisation quality. CV+ adds such intervals to any regressor for the cost of $K$
+refits and achieved nominal coverage in our experiments. For decisions beyond the simulated
+range the intervals are too narrow. Users should then widen them or prefer models whose
+uncertainty grows away from the data, such as the GPR.
+
+\textbf{Physical interpretation.} The held-out analyses agree that node density is the main
+driver of ALE, followed by the number of iterations, with strongly diminishing returns of
+iterations and a density--iteration interaction: extra iterations matter most in sparse
+networks. Anchor ratio and transmission range matter little within the simulated ranges. For
+a designer this suggests investing in density and a moderate number of iterations (about
+40--60) rather than in more anchors. This is an observation about the simulator's behaviour,
+which should be confirmed on hardware before it guides real deployments.
+
+\section{Limitations and Threats to Validity}\label{sec:limits}
+\emph{Data.} All results come from 107 simulated configurations of a single localisation
+algorithm~\cite{singh2020ieee}. The design is unbalanced: anchor ratio, transmission range and
+iterations are concentrated on a few levels, and node density has only three. Generalisation
+to other algorithms, radio models or real deployments is untested.
+\emph{Statistical power.} With 25 outer folds of 21--22 rows, differences of about 0.02\,m in
+RMSE cannot be confirmed after multiple-comparison correction. Our negative findings (``no
+significant difference'') are absences of evidence at this sample size, not proofs of
+equivalence.
+\emph{Design choices.} The blocked splits depend on the minimum block size (12 rows); other
+blockings would change individual numbers, though not the mechanism. TR-RF's defaults were fixed
+before evaluation, but we designed it after Phase~1 on the same dataset, so some optimism cannot
+be excluded. Budgets for the alternative models (30 random draws) are modest, and GBR or SVR
+might improve with more tuning. Conformal coverage under shift is reported for only eight
+edge blocks.
+\emph{Literature comparison.} For~\cite{wang2025,zhang2025} we could only access descriptions,
+not code. We therefore do not claim to know why their reported scores are so high. We only show
+that such scores are outside the range we observe under repeated evaluation.
+
+\section{Conclusion and Future Work}\label{sec:conclusion}
+We revisited the prediction of the average localisation error of WSNs from four design
+parameters, starting from the tuned Random Forest of Nti et al.~\cite{nti2024}. Repeated
+nested cross-validation with corrected significance tests shows that the choice of
+hyperparameter optimiser, the focus of the base paper, has no measurable effect. An untuned
+forest is as accurate, and a single 80/20 split is too noisy to rank models: its test $R^2$
+ranges from 0.43 to 0.88 across splits. Gradient boosting is the most accurate model under
+random splits, though not significantly so in pairwise tests. When whole parameter levels are
+held out, all models degrade by a factor of 1.4--1.8, and tree ensembles show a systematic
+regression-to-the-mean bias. The proposed trend--residual forest removes that bias and cuts
+error for unseen node densities by 41\%, but it fails for the weakly informative anchor ratio.
+Conformal CV+ adds calibrated 90\% intervals of about $\pm0.37$\,m under random splits, but
+under-covers for unseen configurations. Held-out explanations identify node density, not
+iterations, as the main driver of ALE.
+
+Future work should (i)~restrict or constrain the trend to strong monotone inputs, chosen
+inside the inner CV loop; (ii)~use conformal methods that adapt to covariate shift and
+distance-aware uncertainty for extrapolation; (iii)~validate the findings on ALE data from
+other localisation algorithms and from hardware testbeds; and (iv)~use the calibrated models
+for interval-aware network design, choosing the cheapest configuration whose upper ALE bound
+meets a requirement.

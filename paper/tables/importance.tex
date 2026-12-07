@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{Feature importance of the RF (rank in brackets). MDI: impurity importance on training data (paper's method); Perm.: increase of held-out RMSE (m) when the feature is permuted, mean$\pm$s.d.\ over 25 CV folds; SHAP: mean $|$SHAP value$|$ (m).}
+\label{tab:importance}
+\setlength{\tabcolsep}{3pt}\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Feature & MDI (paper) & MDI (ours) & Perm. (held-out) & SHAP \\
+\midrule
+anchor ratio & 0.108 (3) & 0.076 (4) & 0.020$\pm$0.015 (4) & 0.050 (3) \\
+trans range & 0.063 (4) & 0.093 (3) & 0.031$\pm$0.027 (3) & 0.048 (4) \\
+node density & 0.367 (2) & 0.369 (2) & 0.215$\pm$0.042 (1) & 0.241 (1) \\
+iterations & 0.462 (1) & 0.462 (1) & 0.152$\pm$0.076 (2) & 0.162 (2) \\
+\bottomrule
+\end{tabular}
+\end{table}

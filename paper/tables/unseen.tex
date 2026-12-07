@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\centering
+\caption{RMSE (m) for unseen network configurations (blocked CV). Each column holds out contiguous blocks of levels of one parameter (Anchor: 4 blocks, Range: 4 blocks, Density: 3 blocks, Iter.: 6 blocks). Random 5-fold: pooled out-of-fold RMSE of the nested CV (Table~\ref{tab:nested}). Interior/edge: all held-out rows of interior (interpolation) and outermost (extrapolation) blocks. Best in bold.}
+\label{tab:unseen}
+\small
+\begin{tabular}{lcccccc|cc}
+\toprule
+ & Random & \multicolumn{4}{c}{Unseen levels of} & Mean & \multicolumn{2}{c}{All features} \\
+\cmidrule(lr){3-6}\cmidrule(lr){8-9}
+Model & 5-fold & Anchor & Range & Density & Iter. & unseen & Interior & Edge \\
+\midrule
+RF-Default & 0.206 & 0.246 & 0.264 & 0.509 & 0.286 & 0.326 & 0.305 & 0.368 \\
+RF-BO & 0.208 & 0.240 & 0.263 & 0.511 & 0.286 & 0.325 & 0.305 & 0.368 \\
+ET & 0.223 & 0.244 & \textbf{0.263} & 0.434 & 0.289 & \textbf{0.307} & \textbf{0.232} & \textbf{0.365} \\
+GBR & \textbf{0.184} & \textbf{0.230} & 0.286 & 0.527 & 0.270 & 0.328 & 0.307 & 0.375 \\
+SVR & 0.262 & 0.377 & 0.450 & 0.454 & 0.283 & 0.391 & 0.282 & 0.462 \\
+kNN & 0.258 & 0.319 & 0.307 & 0.515 & 0.294 & 0.359 & 0.303 & 0.411 \\
+GPR & 0.237 & 0.276 & 0.350 & 0.488 & 0.304 & 0.354 & 0.265 & 0.420 \\
+LogRidge & 0.230 & 0.631 & 0.287 & \textbf{0.292} & 0.258 & 0.367 & 0.257 & 0.473 \\
+TR-RF & 0.203 & 0.594 & 0.273 & 0.300 & \textbf{0.245} & 0.353 & 0.234 & 0.457 \\
+\bottomrule
+\end{tabular}
+\end{table*}

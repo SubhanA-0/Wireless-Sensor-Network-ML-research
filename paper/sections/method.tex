@@ -1,0 +1,129 @@
+\section{Proposed Methodology}\label{sec:method}
+Fig.~\ref{fig:workflow} summarises the study. Its novel elements relative to the base
+paper~\cite{nti2024} are the evaluation protocols (E0--E2), the trend--residual model, the
+conformal intervals (E3), and the explanation analysis (E4). The base paper's own pipeline
+(Min--Max scaling, RF tuned by GS, RS, or BO with 5-fold CV and negative MSE) is kept
+unchanged as a baseline.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm and 4mm, every node/.style={font=\scriptsize},
+ box/.style={draw, rounded corners=2pt, align=center, minimum height=7mm, text width=22mm, fill=#1},
+ box/.default=white, >=Latex]
+\node[box=gray!15] (data) {UCI ALE data\\107 configs, 4 inputs};
+\node[box=blue!10, right=of data] (base) {Base paper\\RF + GS/RS/BO};
+\node[box=orange!15, below=of base] (alt) {ET, GBR, SVR,\\kNN, GPR};
+\node[box=red!15, below=of alt] (prop) {\textbf{Proposed TR-RF}\\log-trend + RF residual};
+\node[box=gray!15, below=of data] (e0) {E0: split variance\\\& leakage audit};
+\node[box=green!12, right=12mm of base] (e1) {E1: repeated nested CV\\+ corrected $t$, Friedman};
+\node[box=green!12, below=of e1] (e2) {E2: blocked CV on\\unseen configurations};
+\node[box=green!12, below=of e2] (e3) {E3: conformal CV+\\90\% intervals};
+\node[box=green!12, below=of e3] (e4) {E4: MDI vs permutation\\vs SHAP};
+\draw[->] (data) -- (base); \draw[->] (data) |- (alt); \draw[->] (data) |- (prop);
+\draw[->] (data) -- (e0);
+\foreach \s in {base,alt,prop} {\draw[->] (\s.east) -- ++(4mm,0) |- (e1.west); \draw[->] (\s.east) -- ++(4mm,0) |- (e2.west);}
+\draw[->] (prop.east) -- ++(4mm,0) |- (e3.west);
+\draw[->] (prop.east) -- ++(4mm,0) |- (e4.west);
+\end{tikzpicture}}
+\caption{Workflow of the study. Blue: base-paper pipeline (Phase~1); orange: additional
+baselines; red: proposed model; green: new evaluation protocols.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Trend--Residual Random Forest (TR-RF)}
+A Random Forest predicts the average of training targets that share a leaf. It therefore
+cannot predict values outside the range of training targets, and it flattens out beyond the
+edge of the training inputs~\cite{breiman2001,meyer2021}. This is harmless when the test
+configurations interpolate the training ones, as in a random split. It becomes a problem when
+a network planner asks about a denser network, a longer radio range, or more iterations than
+were simulated. On the other hand, the dominant effects in the data are smooth and largely
+monotone. ALE falls with node density ($r=-0.65$) and with the number of localisation
+iterations ($r=-0.40$), with diminishing returns (Fig.~\ref{fig:shapdep}). This suggests a
+low-dimensional global trend plus a local non-linear correction as the inductive bias. The idea is the same as
+regression-kriging in geostatistics~\cite{hengl2007} and hybrid linear/non-linear
+forecasters~\cite{zhang2003}, but we found no study that applies it to ALE prediction.
+
+Let $\mathbf{x}=(x_1,\dots,x_4)$ be anchor ratio, transmission range, node density and
+iterations (all strictly positive). TR-RF predicts
+\begin{equation}
+\hat y(\mathbf{x}) = \underbrace{\beta_0+\boldsymbol\beta^\top\phi(\mathbf{x})}_{\text{trend } t(\mathbf{x})}
+\;+\; \underbrace{f_{\text{RF}}(\mathbf{x})}_{\text{residual}},
+\label{eq:trrf}
+\end{equation}
+where $\phi(\mathbf{x})$ holds the standardised log-features $\log x_j$ and their six pairwise
+products $\log x_j\log x_k$. In log coordinates, power laws such as
+$\text{ALE}\propto \rho^{-a} I^{-b}$ become linear. The coefficients come from ridge regression,
+with the penalty chosen by efficient leave-one-out CV over 30 values in $[10^{-4},10^{3}]$.
+Training has two steps.
+\begin{enumerate}
+\item \emph{Honest residuals.} The trend is fitted in 5-fold CV on the training set, and each
+row's residual $r_i=y_i-t^{(-k(i))}(\mathbf{x}_i)$ is taken from the fold model that did
+not see that row. In-sample residuals of a well-fitting trend are biased towards zero, and a
+forest fitted to them would under-correct on new data.
+\item \emph{Residual forest.} An RF (500 trees, \texttt{min\_samples\_leaf}=2, all
+features per split) is fitted to $\{(\mathbf{x}_i,r_i)\}$, and the trend is refitted on
+all training rows.
+\end{enumerate}
+At a far-away input the forest term tends to a constant (a local average of residuals), so
+the prediction follows the trend. Near training data the forest corrects the trend's local
+errors. TR-RF has no hyperparameters tuned on the data apart from the internally
+cross-validated ridge penalty, so it is cheap to fit (about 0.4\,s per fit in our setting).
+The defaults were fixed before any evaluation. A trend-only model (\emph{LogRidge}) and
+a forest-only model (\emph{RF-Default}) are its two ablations.
+
+\subsection{Evaluation protocols}
+\textbf{E0 -- Pitfalls audit.} \emph{(a)} We repeat the base paper's protocol, a single
+random 80/20 split and a default RF, over 200 split seeds and report the distribution of
+test $R^2$. \emph{(b)} The UCI file also contains the standard deviation of ALE over simulation
+runs. That value is a by-product of simulating the target, not a design parameter known in
+advance, and at least one recent study~\cite{liu2025} uses it as an input. We measure the
+optimism it creates by training RF, SVR, and GBR with and without it under the same
+repeated CV.
+
+\textbf{E1 -- Repeated nested CV.} The outer loop is 5-fold CV repeated five times (25
+test folds of 21--22 rows; every configuration is tested five times). For every outer fold,
+each model is tuned only on that fold's training part with an inner 5-fold CV. This yields
+an almost unbiased estimate of the performance of the \emph{whole} procedure, tuning
+included~\cite{varma2006,cawley2010}. Model differences are tested with the corrected
+resampled $t$-test of Nadeau and Bengio~\cite{nadeau2003}. It inflates the variance of the
+$J{=}25$ paired fold differences $d_j$ by the training-set overlap:
+\begin{equation}
+t=\frac{\bar d}{\sqrt{\left(\frac{1}{J}+\frac{n_\text{te}}{n_\text{tr}}\right)\hat\sigma_d^2}},
+\qquad t\sim t_{J-1}.
+\label{eq:ttest}
+\end{equation}
+$p$-values are Holm-adjusted per reference model. Over all models we also run a Friedman
+test on per-fold RMSE ranks with a Nemenyi critical difference (CD)~\cite{demsar2006}.
+
+\textbf{E2 -- Unseen configurations (blocked CV).} For each input feature we sort its
+distinct levels and group them into contiguous blocks of at least 12 rows. Each block is
+held out in turn and the model is trained on all other rows, so every test configuration has
+a level of that feature never seen in training. The lowest and highest blocks require
+\emph{extrapolation}; interior blocks require \emph{interpolation} between seen levels.
+This is the ``blocking'' strategy recommended for structured data~\cite{roberts2017}. It
+gives 3 blocks for node density (100 \,|\, 200 \,|\, 300), 4 for anchor ratio, 4 for
+transmission range, and 6 for iterations.
+
+\textbf{E3 -- Conformal intervals.} CV+~\cite{barber2021} turns any regressor $\mu$ into
+prediction intervals. The training set is split into $K{=}10$ folds and model
+$\mu_{-k}$ is fitted without fold $k$. With out-of-fold residuals
+$R_i=|y_i-\mu_{-k(i)}(\mathbf{x}_i)|$, the interval for a new $\mathbf{x}$ is
+\begin{equation}
+\Big[\hat q^{-}_{\alpha}\{\mu_{-k(i)}(\mathbf{x})-R_i\},\;
+     \hat q^{+}_{1-\alpha}\{\mu_{-k(i)}(\mathbf{x})+R_i\}\Big],
+\end{equation}
+where $\hat q^{-}_{\alpha}$ is the $\lfloor\alpha(n{+}1)\rfloor$-th smallest value and
+$\hat q^{+}_{1-\alpha}$ the $\lceil(1{-}\alpha)(n{+}1)\rceil$-th smallest. Under
+exchangeability CV+ guarantees coverage of at least $1-2\alpha$ in finite samples and about
+$1-\alpha$ in practice~\cite{barber2021}. We use $\alpha=0.1$ (90\% intervals) and compare
+against the native Bayesian 90\% interval of the GPR. Intervals are scored by empirical
+coverage, mean width, and the interval (Winkler) score
+$W=(u-l)+\tfrac{2}{\alpha}\big[(l-y)\mathbb 1_{y<l}+(y-u)\mathbb 1_{y>u}\big]$, which rewards
+narrow intervals and penalises misses. Both random CV (5$\times$5) and the edge blocks of E2
+are evaluated.
+
+\textbf{E4 -- Explanations.} The base paper ranks features by RF impurity importance (MDI),
+computed on training data. MDI is known to be biased~\cite{strobl2007}. We compare MDI with
+held-out permutation importance (5$\times$5 CV, 10 permutations each) and with TreeSHAP
+values and interaction values~\cite{lundberg2017,lundberg2020}.

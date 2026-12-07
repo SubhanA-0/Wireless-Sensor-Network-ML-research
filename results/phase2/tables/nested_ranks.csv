@@ -1,0 +1,12 @@
+model,avg_rank
+GBR,2.08
+RF-Default,4.36
+TR-RF,4.52
+RF-GS,4.56
+RF-RS,5.16
+RF-BO,5.48
+ET,6.56
+LogRidge,7.56
+GPR,7.88
+kNN,8.56
+SVR,9.28

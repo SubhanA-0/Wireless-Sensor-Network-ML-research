@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\caption{Leakage ablation (repeated 5$\times$5 CV, per-fold means). ``+sd'' adds the standard deviation of ALE over simulation runs as a fifth input.}
+\label{tab:leak}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{RMSE (m)} & \multicolumn{2}{c}{$R^2$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & 4 inputs & +sd & 4 inputs & +sd \\
+\midrule
+RF-Default & 0.202 & 0.200 & 0.722 & 0.726 \\
+GBR & 0.181 & 0.187 & 0.773 & 0.756 \\
+SVR & 0.255 & 0.230 & 0.551 & 0.648 \\
+\bottomrule
+\end{tabular}
+\end{table}

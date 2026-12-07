@@ -1,0 +1,7 @@
+pair,mean_|interaction|
+node_density x iterations,0.04522702527663133
+trans_range x iterations,0.04388794168176448
+trans_range x node_density,0.027172951017617804
+anchor_ratio x node_density,0.027104075709367403
+anchor_ratio x iterations,0.02368342376138496
+anchor_ratio x trans_range,0.022086736560963417

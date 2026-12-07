@@ -1,7 +1,7 @@
 # Predicting Average Localization Error of WSNs: Phase 1 Reproduction
 
 Course: Machine Learning, semester project (Research Paper Implementation and Research Contribution).
-Group: _<group number>_ · Members: _<names and roll numbers>_
+Group Members: SUbhan Amhad (24i2613) and Anum Ibrahim(24i0113)
 
 This repository reproduces the main experiment of
 
@@ -11,7 +11,40 @@ This repository reproduces the main experiment of
 
 ---
 
-## Quick start
+## Phase 2: research contribution (new)
+
+**Paper:** `paper/main.tex` (IEEE conference template). *Beyond a Single Split: Reliable Evaluation, Unseen-Configuration Generalisation and Calibrated Uncertainty for Predicting the Average Localisation Error of WSNs.*
+To compile, upload the whole `paper/` folder to Overleaf (it uses the standard `IEEEtran` class), or run `pdflatex main` twice.
+
+**Research gap.** The base paper ranks GS/RS/BO on one 80/20 split (22 test rows). It never tests configurations outside the simulated grid and gives point predictions only. Phase 2 adds:
+
+| Exp. | Script | Question | Main result |
+|---|---|---|---|
+| E0 | `scripts/09_leakage_and_split_variance.py` | How noisy is one split? Does the std-of-ALE column leak? | RF test R² spans 0.43–0.88 (95%) across 200 splits; the leaky column changes RF/GBR little |
+| E1 | `scripts/05_nested_cv.py` | Does tuning help? Which model is best? (repeated nested CV, corrected t-test, Friedman) | Tuned RF = untuned RF (p = 0.96) at ~700× cost; GBR best (RMSE 0.181) but not significant pairwise |
+| E2 | `scripts/06_unseen_configurations.py` | How well do models predict *unseen* parameter levels? (blocked CV) | Errors grow 1.4–1.8×; proposed **TR-RF** cuts unseen-density RMSE by 41% but fails on anchor ratio |
+| E3 | `scripts/07_conformal_intervals.py` | Can we give calibrated 90% intervals? (conformal CV+) | 0.91–0.94 coverage on random splits; 0.67–0.78 on unseen configurations |
+| E4 | `scripts/08_explainability.py` | Does the paper's MDI ranking hold on held-out data? (permutation, SHAP) | Node density, not iterations, is the top factor |
+| – | `scripts/10_make_paper_tables.py` | Builds `paper/tables/*.tex`, `paper/numbers.tex` and copies figures to `paper/figures/` | |
+
+**Proposed model, TR-RF** (`src/phase2/models.py`, `TrendResidualRegressor`): ridge regression on log-features plus pairwise interactions (trend), plus a Random Forest fitted to the trend's out-of-fold residuals.
+
+**Run Phase 2**
+
+```bash
+pip install -r requirements.txt
+python tests/smoke_test_phase2.py      # seconds, synthetic data
+python run_phase2.py                   # everything (~1 h; the 400-point Grid Search inside nested CV dominates)
+python run_phase2.py --quick           # skip RF-GS in nested CV (~15 min)
+```
+
+All Phase 2 settings and seeds are in `configs/phase2.yaml` (master seed 42; outer folds are identical for every model).
+Outputs go to `results/phase2/{tables,figures}`. Per-model results are cached in `results/phase2/cache/`, so an interrupted run resumes; delete that folder to recompute from scratch.
+New code: `src/phase2/` (`models.py`, `evaluation.py`, `plots.py`, `common.py`) and `scripts/05`–`10`.
+
+---
+
+## Quick start (Phase 1)
 
 ```bash
 # 1. environment (Python 3.10+)

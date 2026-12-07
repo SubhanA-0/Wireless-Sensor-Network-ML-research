@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\caption{90\% prediction intervals: empirical coverage (target 0.90), mean width (m) and Winkler interval score (m, lower is better). CV+ with $K{=}10$.}
+\label{tab:conformal}
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & Coverage & Width & Winkler \\
+\midrule
+\multicolumn{4}{l}{\emph{random CV (535 test rows)}} \\
+RF-Default CV+ & 0.929 & 0.724 & 0.935 \\
+ET CV+ & 0.908 & 0.755 & 1.025 \\
+GPR CV+ & 0.942 & 0.872 & 1.099 \\
+LogRidge CV+ & 0.920 & 0.793 & 1.031 \\
+TR-RF CV+ & 0.931 & 0.732 & \textbf{0.911} \\
+GPR native & 0.858 & 0.699 & 1.180 \\
+\midrule
+\multicolumn{4}{l}{\emph{unseen config. (249 test rows)}} \\
+RF-Default CV+ & 0.699 & 0.631 & 2.575 \\
+ET CV+ & 0.719 & 0.694 & \textbf{2.479} \\
+GPR CV+ & 0.751 & 0.874 & 2.584 \\
+LogRidge CV+ & 0.671 & 0.878 & 2.991 \\
+TR-RF CV+ & 0.687 & 0.890 & 2.922 \\
+GPR native & 0.779 & 1.081 & 2.525 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,40 @@
+\section{Experimental Setup}\label{sec:setup}
+\textbf{Data.} We use the UCI dataset ``Average Localization Error (ALE) in sensor node
+localization process in WSNs''~\cite{singh2020uci}. It has 107 configurations, no missing
+values, and no duplicated input vectors. The inputs are anchor ratio (11 distinct values,
+10--30), transmission range (8 values, 12--25\,m), node density (100, 200, 300) and iterations
+(22 values, 14--100). The target ALE ranges from 0.39 to 2.57\,m (mean 0.98, s.d.\ 0.41). ALE
+correlates most strongly with node density ($r=-0.65$) and iterations ($r=-0.40$). The sixth
+column (s.d.\ of ALE) is excluded from all models except the leakage ablation of E0.
+
+\textbf{Preprocessing.} Every transformation is fitted inside the training part of each split:
+Min--Max scaling for the RF pipelines (kept as in the base paper, although RFs are
+scale-invariant), standardisation for SVR and GPR, Min--Max scaling for kNN, and
+log-transform with standardisation for LogRidge and the TR-RF trend.
+
+\textbf{Models and tuning.} The \emph{base-paper} models are RF-Default (scikit-learn defaults,
+100 trees) and RF tuned by GS (the full 400-point grid of Phase~1 within the paper's ranges:
+$n_\text{est}\in\{10,50,100,200,400\}$, depth $\in\{\text{None},5,10,15,20\}$,
+min-split $\in\{2,5,10,15\}$, min-leaf $\in\{1,2,4,8\}$), by RS (50 draws), and by BO
+(Optuna TPE~\cite{akiba2019}, 50 trials). The \emph{other ensembles} are Extra-Trees (ET, 500
+trees)~\cite{geurts2006} and gradient boosting (GBR)~\cite{friedman2001}. GBR is tuned by
+30-draw random search~\cite{bergstra2012} over number of trees (50--500), learning rate
+(0.01--0.3, log), depth (2--5), subsample (0.6--1) and min-leaf (1--8). The
+\emph{kernel/local} models are SVR with RBF kernel (the model family of~\cite{singh2020ieee};
+$C$, $\gamma$, $\varepsilon$ tuned by 30-draw log-uniform search), kNN (neighbours 1--15,
+uniform or distance weights, $L_1$ or $L_2$), and a GPR~\cite{rasmussen2006} with constant
+$\times$ ARD-RBF plus white-noise kernel, hyperparameters fitted by marginal likelihood with
+five restarts. The \emph{proposed} model is TR-RF, and LogRidge is its trend-only ablation.
+All tuning uses 5-fold CV with negative MSE, as in the base paper, on the outer-training data
+only.
+
+\textbf{Metrics.} We report RMSE (primary, in metres), MAE, $R^2$ and MAPE, as in the base
+paper. Per-fold $R^2$ on 21 rows is noisy, so we also report \emph{pooled} $R^2$, computed over
+all 107 out-of-fold predictions of one CV repetition. Interval quality is measured by
+coverage, width and Winkler score (Section~\ref{sec:method}).
+
+\textbf{Environment and reproducibility.} Python 3.12, scikit-learn 1.9~\cite{pedregosa2011},
+Optuna 5.1, SHAP 0.54, on a 12-thread Windows laptop CPU. The master seed is 42. The outer
+splits are identical for all models, so every comparison is paired. All settings are in
+\texttt{configs/phase2.yaml}; \texttt{python run\_phase2.py} regenerates every number in this
+paper.
